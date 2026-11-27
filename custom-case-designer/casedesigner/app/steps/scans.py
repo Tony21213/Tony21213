@@ -362,6 +362,10 @@ class ScanSteps:
             return self._place_without_ct(sid, jaw)
         reg = self.case.register(item["scan"], jaw=jaw, pairs=pairs,
                                  start=None if start is None else np.asarray(start, float))
+        if start is None and pairs is None:
+            from ...tooth_registration import refine_with_model
+
+            reg = refine_with_model(self, item, reg, progress)
         with self.lock:
             item["reg"], item["transform"], item["accepted"] = reg, reg.transform, False
             item["placed_by"] = None

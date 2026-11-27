@@ -273,6 +273,20 @@ function biteCard() {
     <button class="btn wide" data-a="bitefix">${icons.refine}${bv.fixed ? 'Исправить ещё раз' : 'Исправить прикус'}</button>${refused}${fixed}</div>`;
 }
 
+
+function toothRefinementHtml(scan) {
+  const r = scan.stats?.tooth_refinement;
+  if (!r) return '';
+  const text = r.applied
+    ? `Уточнено по ${r.teeth.length} зубам (экспериментально): ${fmt(r.before_mm, 2)} → ${fmt(r.after_mm, 2)} мм`
+    : `Уточнение по зубам: ${r.reason}. Сохранено исходное совмещение.`;
+  const rows = Object.entries(r.per_tooth || {}).map(([fdi, v]) =>
+    `<div class="kv"><span>Зуб ${fdi}</span><b>${fmt(v.before_mm, 2)} → ${fmt(v.after_mm, 2)} мм</b></div>`).join('');
+  return `<details class="muted small"><summary>${hide(text)}</summary>${rows}
+    <p>Локальная модель распознаёт номера зубов. Числа — расстояния проверочных точек до поверхности КТ;
+    они не заменяют проверку на срезах. Форма скана сохраняется.</p></details>`;
+}
+
 export function renderScans() {
   const ct = !!state.ct;
   const sel = scanById(state.selected);
@@ -293,7 +307,7 @@ export function renderScans() {
       ${s.placed_by === 'other_jaw' ? (s.stats?.mucosa_mm != null ? `<div class="metrics">
         <div class="metric"><span>Слизистая, мм</span><b class="${s.stats.mucosa_mm > 4 ? 'bad' : 'ok'}">${s.stats.mucosa_mm}</b></div>
         <div class="metric"><span>Глубже кости</span><b class="${s.stats.inside_bone > 0.1 ? 'bad' : s.stats.inside_bone > 0.03 ? 'warn' : 'ok'}">${Math.round(s.stats.inside_bone * 100)}%</b></div></div>` : '')
-        : metricsHtml(s)}${warnings}
+        : metricsHtml(s)}${toothRefinementHtml(s)}${warnings}
       ${s.registered ? '' : `<button class="btn wide" data-register="${s.id}">${icons.play}${ct ? 'Совместить' : 'Поставить'}</button>`}
       ${s.edentulous ? `<button class="btn wide" data-otherjaw="${s.id}" title="Сканы одной выгрузки сканера лежат в прикусе: скан встанет к совмещённой челюсти">${icons.align}Поставить по другой челюсти</button>` : ''}</div>`;
   }).join('');
