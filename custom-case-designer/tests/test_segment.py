@@ -7,7 +7,7 @@ import trimesh
 
 import phantom
 from casedesigner.cli import main
-from casedesigner.segment import Model, Segmenter, predict, taubin, to_grid
+from casedesigner.segment import Model, Segmenter, find_models, predict, taubin, to_grid
 from casedesigner.structures import CATALOGUE, FDI, jaw_of, structure
 from casedesigner.volume import Volume
 from toy_onnx import NORMALIZATION, linear_model, make_models
@@ -188,3 +188,23 @@ def test_cli_segment(tmp_path, models):
                  "-o", str(tmp_path / "only")]) == 0
     assert not (tmp_path / "only" / "teeth").exists()
     assert main(["segment", str(tmp_path / "ct.nii.gz"), "--models", str(tmp_path), "-o", str(out)]) == 1
+
+
+@pytest.mark.parametrize("name", ["geocalib", "moge2-vits", "dentalmodelseg"])
+def test_find_models_ignores_other_tasks(tmp_path, name):
+    make_models(str(tmp_path))
+    other = tmp_path / name
+    other.mkdir()
+    (other / "model.json").write_text(json.dumps({
+        "source": "fixture", "weights_sha256": "unused",
+        "check_max_abs_diff": 0.0,
+    }))
+    assert {m.name for m in find_models(str(tmp_path))} == {"bones", "teeth"}
+
+
+def test_find_models_still_validates_incomplete_ct_model(tmp_path):
+    broken = tmp_path / "broken"
+    broken.mkdir()
+    (broken / "model.json").write_text(json.dumps({"outputs": {}}))
+    with pytest.raises(KeyError, match="spacing"):
+        find_models(str(tmp_path))

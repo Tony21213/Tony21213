@@ -290,11 +290,22 @@ def teeth_box(vol: Volume, margin_mm) -> tuple[np.ndarray, np.ndarray]:
 
 
 def find_models(folder: str) -> list[Model]:
-    """Все модели в папке (подпапки с model.json) по priority, затем по имени."""
+    """Модели сегментации КТ по priority и имени; метаданные других задач пропускаются."""
     if not os.path.isdir(folder):
         raise FileNotFoundError(f"{folder}: нет папки моделей")
-    models = [Model.load(os.path.join(folder, d)) for d in sorted(os.listdir(folder))
-              if os.path.isfile(os.path.join(folder, d, "model.json"))]
+    models = []
+    for name in sorted(os.listdir(folder)):
+        model_folder = os.path.join(folder, name)
+        path = os.path.join(model_folder, "model.json")
+        if not os.path.isfile(path):
+            continue
+        with open(path, encoding="utf-8") as f:
+            metadata = json.load(f)
+        # Фото, камера и сканы используют ту же папку, но другую схему описания.
+        # Неполное описание модели КТ по-прежнему проверяет Model.load.
+        if not {"spacing", "patch", "normalization", "labels", "outputs"}.intersection(metadata):
+            continue
+        models.append(Model.load(model_folder))
     if not models:
         raise FileNotFoundError(f"{folder}: нет ни одной модели (подпапок с model.json)")
     return sorted(models, key=lambda m: (m.priority, m.name))
